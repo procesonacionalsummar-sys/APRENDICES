@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Evaluación Interactiva – Misiones</title>
+
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      max-width: 900px;
+      margin: 20px auto;
+      background: #f5f7fb;
+      line-height: 1.5;
+    }
+    h1, h2 { text-align: center; }
+    .mission-card {
+      background: #ffffff;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    button {
+      background: #4a6cf7;
+      color: white;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      width: 90%;
+      margin: 10px auto;
+      display: block;
+      font-size: 16px;
+    }
+    button:hover { background: #355ad8; }
+    input, select {
+      width: 90%;
+      padding: 12px;
+      margin: 10px auto;
+      display: block;
+      border-radius: 10px;
+      border: 1px solid #ccc;
+      font-size: 16px;
+    }
+    #nextBtn { display: none; }
+    #progress-text {
+      font-size: 0.9rem;
+      color: #555;
+      text-align: right;
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>Evaluación Interactiva – Misiones</h1>
+
+<!-- INSTRUCCIONES -->
+<div id="intro-screen">
+  <p style="max-width: 650px; margin: 0 auto;">
+    Responde cada misión según lo que harías realmente.  
+    Al final conectaremos tu resultado con la base de datos.
+  </p>
+  <button onclick="showForm()">Iniciar</button>
+</div>
+
+<!-- FORMULARIO -->
+<div id="form-screen" style="display:none;">
+  <h2>Datos iniciales</h2>
+
+  <input id="nombre" placeholder="Nombre completo" />
+  <input id="identificacion" placeholder="Identificación" />
+  <input id="email" placeholder="Email" />
+  <input id="telefono" placeholder="Teléfono" />
+  <input id="ciudad" placeholder="Ciudad" />
+  <input id="edad" placeholder="Edad" />
+  <input id="formacion" placeholder="Formación" />
+  <input id="institucion" placeholder="Institución educativa" />
+
+  <select id="aval">
+    <option disabled selected>Tiempo de aval</option>
+    <option>6 meses</option>
+    <option>1 año</option>
+    <option>2 años</option>
+  </select>
+
+  <button onclick="startMissions()">Comenzar misiones</button>
+</div>
+
+<!-- MISIONES -->
+<div id="mission-screen" style="display:none;">
+  <h2 id="mission-title"></h2>
+  <div id="mission-card" class="mission-card"></div>
+  <div id="progress-text"></div>
+  <button id="nextBtn" onclick="nextMission()">Siguiente misión</button>
+</div>
+
+<!-- FINAL -->
+<div id="end-screen" style="display:none;">
+  <h2>¡Evaluación completada!</h2>
+  <p>Tu proceso ha finalizado. En el próximo paso conectaremos a Excel.</p>
+</div>
+
+<script>
+const endpoint = "https://script.google.com/macros/s/AKfycbzZdnkQGIMrTJ393YajDdEhjv5B6qZehSb0yKA_0DWELgyV2QCFMeZPuN_V_Qmb7tQ62w/exec";
+
+
+// ================================
+// CONTROL GENERAL
+// ================================
+let userData = {};
+let currentMission = 0;
+let storyLog = [];
+let missionStart = 0;
+
+function showForm(){
+  document.getElementById("intro-screen").style.display = "none";
+  document.getElementById("form-screen").style.display = "block";
+}
+
+function startMissions(){
+  let fields = ["nombre","identificacion","email","telefono","ciudad","edad","formacion","institucion","aval"];
+
+  for(let id of fields){
+    if(!document.getElementById(id).value.trim()){
+      alert("Por favor completa todos los campos.");
+      return;
+    }
+    userData[id] = document.getElementById(id).value.trim();
+  }
+
+  document.getElementById("form-screen").style.display = "none";
+  document.getElementById("mission-screen").style.display = "block";
+
+  loadMission();
+}
+
+
+// ================================
+// 15 MISIONES NUEVAS – MODELO EMOCIONAL
+// ================================
+const missions = [
+
+  {
+    title: "Misión 1: Transporte lleno",
+    desc: "Vas en un bus lleno y alguien te empuja sin querer.",
+    options: [
+      {t:"Respiras y te acomodas.", d:"RE"},
+      {t:"Muestras molestia.", d:"IS"},
+      {t:"Te bajas antes.", d:"AE"},
+      {t:"Te quedas tenso y callado.", d:"DP"}
+    ]
+  },
+
+  {
+    title: "Misión 2: Cambio brusco",
+    desc: "Cancelan un plan importante sin aviso.",
+    options: [
+      {t:"Te reorganizas.", d:"RE"},
+      {t:"Te quedas pensando todo el día.", d:"AE"},
+      {t:"Reaccionas seco.", d:"IS"},
+      {t:"Te retraes emocionalmente.", d:"DP"}
+    ]
+  },
+
+  {
+    title: "Misión 3: Fila inesperada",
+    desc: "Llegas con prisa y aparece una fila larga.",
+    options: [
+      {t:"Respiras y esperas.", d:"RE"},
+      {t:"Te irritas pero sigues.", d:"IS"},
+      {t:"Te vas sin hacer nada.", d:"RI"},
+      {t:"Te sobrecargas mentalmente.", d:"DP"}
+    ]
+  },
+
+  {
+    title: "Misión 4: Mensaje ambiguo",
+    desc: "Recibes un mensaje que suena cortante.",
+    options: [
+      {t:"Preguntas tranquilo por claridad.", d:"RE"},
+      {t:"Piensas que hiciste algo mal.", d:"AE"},
+      {t:"Respondes impulsivamente.", d:"IS"},
+      {t:"Decides no responder.", d:"DP"}
+    ]
+  },
+
+  {
+    title: "Misión 5: Ruido en casa",
+    desc: "Hay ruido mientras intentas concentrarte.",
+    options: [
+      {t:"Te adaptas.", d:"RE"},
+      {t:"Te estresas.", d:"AE"},
+      {t:"Explotas verbalmente.", d:"IS"},
+      {t:"Abandonas la tarea.", d:"RI"}
+    ]
+  },
+
+  {
+    title: "Misión 6: Error leve",
+    desc: "Cometes un error pequeño.",
+    options: [
+      {t:"Lo corriges tranquilo.", d:"RE"},
+      {t:"Te justificas demasiado.", d:"AE"},
+      {t:"Te culpas por horas.", d:"DP"},
+      {t:"Culpas a otros.", d:"IS"}
+    ]
+  },
+
+  {
+    title: "Misión 7: Sobrecarga",
+    desc: "Te asignan varias tareas al mismo tiempo.",
+    options: [
+      {t:"Priorizas.", d:"CE"},
+      {t:"Haces una y dejas las otras.", d:"TC"},
+      {t:"Te bloqueas.", d:"AE"},
+      {t:"Ignoras todo por un rato.", d:"RI"}
+    ]
+  },
+
+  {
+    title: "Misión 8: Dinero",
+    desc: "Un pago que esperabas no llega.",
+    options: [
+      {t:"Te reorganizas.", d:"RE"},
+      {t:"Entras en pánico.", d:"AE"},
+      {t:"Compras igual impulsivamente.", d:"IS"},
+      {t:"Te deprimes.", d:"DP"}
+    ]
+  },
+
+  {
+    title: "Misión 9: Tono ajeno",
+    desc: "Alguien te habla cortante.",
+    options: [
+      {t:"Preguntas con calma.", d:"RE"},
+      {t:"Asumes que hiciste algo mal.", d:"DP"},
+      {t:"Respondes fuerte.", d:"IS"},
+      {t:"Evitas hablar más.", d:"RI"}
+    ]
+  },
+
+  {
+    title: "Misión 10: Retraso",
+    desc: "Tu transporte se retrasa.",
+    options: [
+      {t:"Esperas tranquilo.", d:"RE"},
+      {t:"Piensas que tu día está arruinado.", d:"AE"},
+      {t:"Te vas caminando impulsivamente.", d:"IS"},
+      {t:"Te rindes con el plan del día.", d:"RI"}
+    ]
+  },
+
+  {
+    title: "Misión 11: Internet",
+    desc: "Se cae la conexión justo cuando la necesitas.",
+    options: [
+      {t:"Buscas alternativas.", d:"RE"},
+      {t:"Te bloqueas.", d:"DP"},
+      {t:"Explotas.", d:"IS"},
+      {t:"Abandonas todo.", d:"RI"}
+    ]
+  },
+
+  {
+    title: "Misión 12: Cambio repentino",
+    desc: "Cambian la hora de una reunión.",
+    options: [
+      {t:"Te adaptas.", d:"RE"},
+      {t:"Te estresa mucho.", d:"AE"},
+      {t:"Cancelas impulsivamente.", d:"IS"},
+      {t:"Te retraes emocionalmente.", d:"DP"}
+    ]
+  },
+
+  {
+    title: "Misión 13: Mirada incómoda",
+    desc: "Alguien te mira con mala cara.",
+    options: [
+      {t:"Ignoras.", d:"RE"},
+      {t:"Crees que es culpa tuya.", d:"DP"},
+      {t:"Le devuelves la mirada dura.", d:"IS"},
+      {t:"Te alejas por incomodidad.", d:"AE"}
+    ]
+  },
+
+  {
+    title: "Misión 14: Día saturado",
+    desc: "Tu día tiene muchas tareas pequeñas.",
+    options: [
+      {t:"Organizas y sigues.", d:"CE"},
+      {t:"Te estresas por no saber por dónde empezar.", d:"AE"},
+      {t:"Abandonas algunas tareas.", d:"RI"},
+      {t:"Actúas rápido sin pensar.", d:"IS"}
+    ]
+  },
+
+  {
+    title: "Misión 15: Autocrítica",
+    desc: "Cometiste un error menor.",
+    options: [
+      {t:"Lo corriges.", d:"RE"},
+      {t:"Te rumias todo el día.", d:"DP"},
+      {t:"Te frustras rápido.", d:"AE"},
+      {t:"Culpas a otros.", d:"IS"}
+    ]
+  }
+
+];
+
+
+// ================================
+// CARGAR MISIÓN
+// ================================
+function loadMission(){
+  let m = missions[currentMission];
+  missionStart = Date.now();
+
+  document.getElementById("mission-title").innerText = m.title;
+  document.getElementById("mission-card").innerHTML = `<p>${m.desc}</p>`;
+
+  m.options.forEach((op, i)=>{
+    document.getElementById("mission-card").innerHTML +=
+      `<button onclick="selectOption('${op.d}','${op.t}')">${op.t}</button>`;
+  });
+
+  document.getElementById("progress-text").innerText =
+    `Misión ${currentMission+1} de ${missions.length}`;
+
+  document.getElementById("nextBtn").style.display = "none";
+}
+
+
+// ================================
+// REGISTRAR ELECCIÓN
+// ================================
+function selectOption(dimension, text){
+  let timeSpent = Date.now() - missionStart;
+
+  storyLog.push({
+    mission: missions[currentMission].title,
+    choice: text,
+    dimension: dimension,
+    timeSpent: timeSpent
+  });
+
+  document.getElementById("nextBtn").style.display = "block";
+}
+
+
+// ================================
+// SIGUIENTE MISIÓN
+// ================================
+function nextMission(){
+  currentMission++;
+
+  if(currentMission >= missions.length){
+    endGame();
+  } else {
+    loadMission();
+  }
+
+  document.getElementById("nextBtn").style.display = "none";
+}
+
+
+// ================================
+// FINAL
+// ================================
+function endGame(){
+    document.getElementById("mission-screen").style.display = "none";
+    document.getElementById("end-screen").style.display = "block";
+
+    const payload = {
+        ...userData,
+        storyLog: storyLog
+    };
+
+    fetch(endpoint, {
+        method: "POST",
+        body: JSON.stringify(payload)
+    });
+}
+
+</script>
+
+</body>
+</html>
